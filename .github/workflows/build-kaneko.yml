@@ -77,13 +77,29 @@ jobs:
           EOF
 
       # ------------------------------
-      # Run Kaniko (mirrors GitLab CI exactly)
+      # Create Kaniko registry auth config ON HOST
+      # ------------------------------
+      - name: Create Kaniko registry auth config
+        run: |
+          mkdir -p .kaniko/.docker
+          cat > .kaniko/.docker/config.json <<EOF
+          {
+            "auths": {
+              "${{ env.REGISTRY }}": {
+                "auth": "$(echo -n "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" | base64)"
+              }
+            }
+          }
+          EOF
+
+      # ------------------------------
+      # Run Kaniko using Docker
       # ------------------------------
       - name: Build and push image with Kaniko
         run: |
           docker run --rm \
             -v "$PWD":/workspace \
-            -v /kaniko/.docker:/kaniko/.docker \
+            -v "$PWD/.kaniko/.docker":/kaniko/.docker \
             gcr.io/kaniko-project/executor:v1.24.0-debug \
               --context /workspace \
               --dockerfile Dockerfile \
