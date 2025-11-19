@@ -84,7 +84,7 @@ jobs:
             gcr.io/kaniko-project/executor:v1.24.0-debug \
               --context /workspace \
               --dockerfile Dockerfile \
-              --destination "ghcr.io/${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.tag }}" \
+              --destination "ghcr.io/eriksandersongull/kaneko-executor-sh:1.0.2" \
               --cache=false \
               --single-snapshot \
               --cache-run-layers=false \
