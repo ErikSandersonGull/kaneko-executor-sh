@@ -66,17 +66,18 @@ jobs:
       - name: Create Kaniko registry auth config
         run: |
           mkdir -p .kaniko/.docker
-          cat > .kaniko/.docker/config.json <<EOF
+          AUTH="$(printf "%s" "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" | base64 -w0)"
+          cat <<EOF > .kaniko/.docker/config.json
           {
             "auths": {
               "ghcr.io": {
-                "auth": "$(echo -n "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" | base64)"
+                "auth": "${AUTH}"
               }
             }
           }
           EOF
 
-      - name: Build and push image with Kaniko
+      - name: Build and push with Kaniko
         run: |
           docker run --rm \
             -v "$PWD":/workspace \
