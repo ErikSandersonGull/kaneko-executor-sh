@@ -1,0 +1,106 @@
+name: Build and Publish Kaniko Builder Image
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - '*'
+
+jobs:
+  build-kaniko-builder:
+    name: Build kaniko-builder image
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write   # REQUIRED to push to GHCR
+
+    env:
+      REGISTRY: ghcr.io
+      IMAGE_NAME: ${{ github.repository }}
+
+    steps:
+      # ------------------------------
+      # Checkout source
+      # ------------------------------
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ------------------------------
+      # Compute the image tag (GitLab logic)
+      #
+      # If tag pushed → use it
+      # Else → use branch slug
+      # ------------------------------
+      - name: Determine TAG
+        id: vars
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
+          else
+            # GitHub branch slug similar to GitLab CI_COMMIT_REF_SLUG
+            slug=$(echo "${GITHUB_REF_NAME}" | tr '[:upper:]' '[:lower:]' | tr '/' '-')
+            echo "tag=${slug}" >> $GITHUB_OUTPUT
+          fi
+
+      # ------------------------------
+      # Login to GHCR
+      # ------------------------------
+      - name: Log in to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | \
+            docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # ------------------------------
+      # Set up Kaniko
+      # Pull the official Kaniko debug image to match your GitLab CI
+      # ------------------------------
+      - name: Download Kaniko executor image
+        run: |
+          docker pull gcr.io/kaniko-project/executor:v1.24.0-debug
+
+      # ------------------------------
+      # Create Kaniko configuration (registry auth)
+      # ------------------------------
+      - name: Configure Kaniko registry credentials
+        run: |
+          mkdir -p /kaniko/.docker
+          cat > /kaniko/.docker/config.json <<EOF
+          {
+            "auths": {
+              "${{ env.REGISTRY }}": {
+                "auth": "$(echo -n "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" | base64)"
+              }
+            }
+          }
+          EOF
+
+      # ------------------------------
+      # Run Kaniko (mirrors GitLab CI exactly)
+      # ------------------------------
+      - name: Build and push image with Kaniko
+        run: |
+          docker run --rm \
+            -v "$PWD":/workspace \
+            -v /kaniko/.docker:/kaniko/.docker \
+            gcr.io/kaniko-project/executor:v1.24.0-debug \
+              --context /workspace \
+              --dockerfile Dockerfile \
+              --destination "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.tag }}" \
+              --cache=false \
+              --single-snapshot \
+              --cache-run-layers=false \
+              --compressed-caching=false
+
+      # ------------------------------
+      # Make GHCR image public
+      # ------------------------------
+      - name: Make GHCR image public
+        run: |
+          curl -L \
+            -X PATCH \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Content-Type: application/vnd.docker.distribution.manifest.v2+json" \
+            "https://api.github.com/user/packages/container/${{ github.repository }}/visibility" \
+            -d '{"visibility":"public"}'
