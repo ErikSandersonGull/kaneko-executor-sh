@@ -63,38 +63,19 @@ jobs:
       # ------------------------------
       # Create Kaniko configuration (registry auth)
       # ------------------------------
-      - name: Configure Kaniko registry credentials
-        run: |
-          mkdir -p /kaniko/.docker
-          cat > /kaniko/.docker/config.json <<EOF
-          {
-            "auths": {
-              "${{ env.REGISTRY }}": {
-                "auth": "$(echo -n "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" | base64)"
-              }
-            }
-          }
-          EOF
-
-      # ------------------------------
-      # Create Kaniko registry auth config ON HOST
-      # ------------------------------
       - name: Create Kaniko registry auth config
         run: |
           mkdir -p .kaniko/.docker
           cat > .kaniko/.docker/config.json <<EOF
           {
             "auths": {
-              "${{ env.REGISTRY }}": {
+              "ghcr.io": {
                 "auth": "$(echo -n "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" | base64)"
               }
             }
           }
           EOF
 
-      # ------------------------------
-      # Run Kaniko using Docker
-      # ------------------------------
       - name: Build and push image with Kaniko
         run: |
           docker run --rm \
@@ -103,11 +84,14 @@ jobs:
             gcr.io/kaniko-project/executor:v1.24.0-debug \
               --context /workspace \
               --dockerfile Dockerfile \
-              --destination "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.tag }}" \
+              --destination "ghcr.io/${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.tag }}" \
               --cache=false \
               --single-snapshot \
               --cache-run-layers=false \
               --compressed-caching=false
+
+
+      
 
       # ------------------------------
       # Make GHCR image public
