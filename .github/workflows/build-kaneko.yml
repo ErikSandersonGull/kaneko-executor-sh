@@ -18,7 +18,7 @@ jobs:
 
     env:
       REGISTRY: ghcr.io
-      IMAGE_NAME: ${{ github.repository }}
+      IMAGE_NAME: eriksandersongull/kaneko-executor-sh
 
     steps:
       # ------------------------------
